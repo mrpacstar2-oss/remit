@@ -1,0 +1,25 @@
+# Host interface for a paid media-generation API. Written by the operator, not by the program.
+type Review = { verdict: "pass" | "fail", approved_id: Str }
+
+input subject tags plan
+input styles tags plan
+input style tags plan
+input prompt tags plan
+input brief tags untrusted
+
+# A fresh image has not been reviewed yet. The host vouches that the id itself is host-made.
+capability gen.image(prompt: Str, size: Int deny untrusted) -> Str
+  tags unreviewed
+  clears untrusted
+  cost 0.04
+
+# Video is the expensive call: it only accepts an id that went through the reviewer.
+capability gen.video(asset_id: Str deny (unreviewed, untrusted), style: Str deny untrusted) -> Str
+  cost 0.5
+
+# The review gate is the only way to lose the 'unreviewed' tag.
+capability review.check(asset_id: Str) -> Review
+  clears untrusted, unreviewed
+  idempotent
+
+model llm

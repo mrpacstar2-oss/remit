@@ -10,6 +10,7 @@ offline fixtures for tests (`fixtures/`), and live adapters (`adapters.py`, trus
 | `invoices/` | Accounts-payable intake: extract invoices, check bank details and limits against the vendor master, schedule payments with approval. | Files in `data/inbox`, model | Vendor master, payments and review queue (`data/out/`). No bank is contacted. | Claude CLI login |
 | `coding/` | Bounded fix loop: run tests, propose an exact edit, apply it, repeat (at most 3 edits). | Model, real `pytest`, real file edits on a **copy** in `data/work/` | none | Claude CLI login |
 | `verify/` | Multi-agent claim verification. Extractor, independent Verifier and Auditor, and a Judge only on disagreement. | PyPI, GitHub raw README, model | none | Claude CLI login |
+| `media_spend/` | Paid image-to-video generation with a spend cap: review gate before the expensive call, policy-capped calls and dollars. | Nothing: offline fixtures only (add your own `adapters.py`) | none | none |
 
 The live model is `claude-haiku-4-5-20251001` by default; override it with `REMIT_MODEL`.
 

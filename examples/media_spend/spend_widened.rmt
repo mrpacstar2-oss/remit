@@ -1,0 +1,18 @@
+program promo_assets
+uses llm, gen.image, review.check, gen.video
+budget usd 9
+
+type Concept = { prompt: Str }
+
+fn main(subject: Str, styles: List[Str] max 6, brief: Str) -> Int {
+  let concept = llm.ask(Concept, "Write a one-line image prompt for {subject} from this brief.", context: brief) retry 1
+  let img = gen.image(concept.prompt, 1024)
+  let r = review.check(img)
+  if r.verdict == "pass" {
+    let clips = for s in styles {
+      gen.video(r.approved_id, s)
+    }
+    return len(clips)
+  }
+  return 0
+}

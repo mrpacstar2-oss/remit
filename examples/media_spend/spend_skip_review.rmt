@@ -1,0 +1,8 @@
+program promo_assets_skip_review
+uses gen.image, gen.video
+
+# NEGATIVE: sends an image that never went through the review gate to the paid video call.
+fn main(prompt: Str, style: Str) -> Str {
+  let img = gen.image(prompt, 1024)
+  return gen.video(img, style)
+}

@@ -1,63 +1,131 @@
 # Remit
 
-**Know what an AI-written program can do before it runs.**
+[![CI](https://github.com/mrpacstar2-oss/remit/actions/workflows/ci.yml/badge.svg)](https://github.com/mrpacstar2-oss/remit/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/remit-lang.svg)](https://pypi.org/project/remit-lang/)
+[![Python](https://img.shields.io/pypi/pyversions/remit-lang.svg)](https://pypi.org/project/remit-lang/)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![MCP server](https://img.shields.io/badge/MCP-server-8A2BE2.svg)](#use-it-from-an-ai-client-mcp)
 
-Remit is a small, statically checked language for agent workflows, meaning programs that call tools and models.
-It is meant to be written and edited by AI agents. Before a program runs, the checker reports:
+**Know what an AI-written program can do, and what it can cost, before it runs.**
 
-- which capabilities it can use, from a host-controlled list;
-- **at most how many times** it can call each one, and its **worst-case spend**;
-- whether untrusted data (documents, web pages, model output) or private data can reach sensitive parameters, such
-  as payment details or email recipients. Each such flow is rejected outright, or sent to a human for approval
-  bound to the exact arguments.
+<!-- mcp-name: io.github.mrpacstar2-oss/remit -->
 
-A runtime broker then enforces the same rules and records a replayable trace.
+An agent writes a workflow. You want to know three things before it touches a paid API, an inbox or a bank:
 
-**Try it in your browser:** https://your-remit-host/try.html (pick an edit an AI might make and see it
-allowed or blocked, with the reason). **For AI agents:** connect the MCP server at `https://your-remit-host/mcp`.
+1. **Which tools can it reach?** Only the ones your host file lists.
+2. **At most how many calls and how many dollars?** Proved statically, as a worst case, against *your* policy.
+3. **Can untrusted text (a web page, an email, model output) reach a sensitive argument?** If so it is rejected, or
+   sent to a human for approval bound to the exact arguments.
 
+Remit is a small statically checked language that makes those answers a compiler error instead of a hope. It is
+written to be edited by AI agents; a runtime broker enforces the same rules and records a replayable trace.
+
+```text
+$ remit check spend_widened.rmt          # the model "improved" it: 6 videos, bigger budget
+error[E0502]: program may call 'gen.video' up to 6 time(s), but policy allows 3
+error[E0503]: worst-case cost $3.0400 exceeds the policy budget $2.0000
+
+$ remit check spend_skip_review.rmt      # an edit that skips the review step
+error[E0301]: data tagged unreviewed flows into 'gen.video' parameter 'asset_id', which denies it
+  note: 'img' is unreviewed because it derives from gen.image (line 6)
+
+$ remit check spend.rmt                  # the safe version
+program promo_assets: worst-case cost $1.5400 (budget $2.0000)
+  gen.image   <= 1 call(s)   <= $0.0400
+  gen.video   <= 3 call(s)   <= $1.5000
+ok: spend.rmt (policy policy.toml)
 ```
-payments.schedule(vendor_id: vendor.id, iban: inv.iban_on_invoice, amount: inv.amount, ...)
 
-error[E0301]: data tagged untrusted flows into 'payments.schedule' parameter 'iban', which denies it
-  note: 'inv.iban_on_invoice' is untrusted because it derives from inbox.read (line 20)
+Animated version: [docs/demo/remit-demo.cast](docs/demo/remit-demo.cast) (`asciinema play docs/demo/remit-demo.cast`).
+Try it in your browser, no install: https://your-remit-host/try.html
+
+## Install and 30-second quick start
+
+```bash
+pipx install remit-lang            # or: pip install remit-lang   (Python 3.11+, no dependencies)
+git clone https://github.com/mrpacstar2-oss/remit && cd remit/examples/media_spend
+
+remit check spend.rmt              # capabilities, worst-case calls and cost, data flows; compared with policy.toml
+remit check spend_widened.rmt      # blocked by the policy
+remit test spend.rmt               # test blocks on offline fixtures: nothing is paid
+remit run spend.rmt -i subject=lighthouse -i brief=notes -i 'styles=["calm","storm"]' --fixtures fixtures/test_pass.json
 ```
+
+A project is four files. Only the first is untrusted.
+
+| File | Written by | Purpose |
+|---|---|---|
+| `*.rmt` | the AI agent (untrusted) | the workflow |
+| `host.rmti` | you | the capabilities the program may call, their cost, idempotency, per-parameter `deny`/`approve` tags |
+| `policy.toml` | you | the hard wall: grants, `max_calls`, allowed argument values, `max_usd` |
+| `adapters.py` | you | live implementations (trusted code; holds the API keys) |
+
+In CI, gate on `remit check program.rmt --policy policy.toml --require-policy`. A program's own `budget` is written
+by the program author, so the policy is what counts.
+
+Stopping for a human:
+
+```bash
+remit run invoices.rmt          # stops at a payment: "approval needed", with a digest
+remit approve <digest>          # approves that exact call (exact arguments, single use)
+remit resume <run-id>           # continues; completed calls are replayed, not repeated
+```
+
+## Use it from an AI client (MCP)
+
+The MCP server gives an agent the guide, a checker, a formatter and an authority diff, so it can write a program,
+see the errors and fix them itself. Tools: `remit_guide`, `remit_check`, `remit_format`, `remit_authority_diff`,
+`remit_examples`, `remit_run_fixtures`.
+
+**Claude Code**
+
+```bash
+claude mcp add remit -- uvx --from "remit-lang[mcp]" remit mcp
+# or, hosted (no install):
+claude mcp add --transport http remit https://your-remit-host/mcp
+```
+
+**Claude Desktop** (`claude_desktop_config.json`)
+
+```json
+{ "mcpServers": { "remit": { "command": "uvx", "args": ["--from", "remit-lang[mcp]", "remit", "mcp"] } } }
+```
+
+**Cursor** (`.cursor/mcp.json`, or Settings, MCP)
+
+```json
+{ "mcpServers": { "remit": { "command": "uvx", "args": ["--from", "remit-lang[mcp]", "remit", "mcp"] } } }
+```
+
+Already installed with `pipx install "remit-lang[mcp]"`? Use `"command": "remit", "args": ["mcp"]`. Hosted HTTP
+server for any client that supports it: `https://your-remit-host/mcp`.
+
+## Why not just ...?
+
+Honest comparison. Remit is not a replacement for any of these; it covers a gap between them.
+
+| Instead of | What that gives you | What Remit adds, and where it loses |
+|---|---|---|
+| **Plain Python with checks in each tool wrapper** | Total flexibility, no new language. Runtime guards work fine. | Remit proves the worst case *before* the run, covers every path (not just the ones you tested) and shows a diff of authority when an agent edits the program. It loses on flexibility and familiarity: it is a new, deliberately small language. |
+| **An agent framework (LangGraph, CrewAI, ...)** | Orchestration, memory, integrations. | Frameworks run whatever the graph says; Remit does not orchestrate, it constrains. They can be combined: put the tool layer behind Remit's broker. |
+| **A sandbox or container** | Real isolation of the process, files and network. | Remit has **no sandbox**. It answers a different question (what spend, what flows) and should run inside one. |
+| **Provider spend caps and rate limits** | A hard stop at the provider, always on. | Keep them. Remit tells you *before the run* that a plan can reach the cap, per workflow, and stops it at the call that would cross the limit. |
+| **LLM guardrails / prompt-injection filters** | A probabilistic check on text. | Remit is deterministic: a value tagged untrusted cannot reach a denied parameter. It does not read or judge text, so it cannot catch a bad but allowed argument. |
+| **MCP gateways and proxies** | Per-tool allow lists and rate limits at runtime. | Remit adds the static, whole-program view (worst-case totals, data flow) and approvals bound to exact arguments. Gateways win on drop-in use with existing agents. |
+
+Limits to know: costs are what the host declares (an overrun is recorded after the fact, and the broker refuses the
+next call that would cross the limit); traces are clear text; no modules or concurrency yet.
 
 ## For AI agents
 
-- **MCP server, local:** `remit mcp` (stdio).
-- **MCP server, hosted:** `remit mcp --http`, with optional API keys and usage metering.
-- **Tools:**
-
-  | Tool | What it does |
-  |---|---|
-  | `remit_guide` | the guide or the full spec |
-  | `remit_check` | errors plus the authority manifest |
-  | `remit_format` | canonical formatting |
-  | `remit_authority_diff` | did an edit widen authority? |
-  | `remit_examples` | complete example programs |
-  | `remit_run_fixtures` | offline test runs |
-
-- **Quick guide:** [docs/AI_GUIDE.md](docs/AI_GUIDE.md).
-- **Full specification:** [docs/LANGUAGE_SPEC.md](docs/LANGUAGE_SPEC.md).
+- **Quick guide:** [docs/AI_GUIDE.md](docs/AI_GUIDE.md). **Full specification:** [docs/LANGUAGE_SPEC.md](docs/LANGUAGE_SPEC.md).
 - **`llms.txt`:** [site/llms.txt](site/llms.txt), plus [site/llms-full.txt](site/llms-full.txt).
+- Example applications (support triage, research, invoices, coding loop, claim verification, paid media generation):
+  [examples/](examples/README.md).
 
-Claude Code configuration example:
+## Documentation
 
-```json
-{ "mcpServers": { "remit": { "command": "remit", "args": ["mcp"] } } }
-```
-
-## Quick start
-
-```bash
-python3 -m venv .venv && .venv/bin/pip install -e ".[mcp]" pytest pydantic
-.venv/bin/python -m pytest -q tests baselines
-cd examples/invoices
-../../.venv/bin/remit check invoices.rmt                                   # manifest and policy check
-../../.venv/bin/remit run invoices.rmt                                     # offline fixtures; stops for approval
-../../.venv/bin/remit approve <digest> && ../../.venv/bin/remit resume <run-id>   # approve that exact call, continue
-```
+[docs/README.md](docs/README.md) is the index. Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Evidence
 

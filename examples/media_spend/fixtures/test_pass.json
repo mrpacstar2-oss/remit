@@ -1,0 +1,9 @@
+{
+  "_note": "OFFLINE FIXTURE: canned tool outputs. No network or paid call is made.",
+  "capabilities": {
+    "gen.image": [{ "output": "img-1" }],
+    "review.check": [{ "args": { "asset_id": "img-1" }, "output": { "verdict": "pass", "approved_id": "img-1" } }],
+    "gen.video": [{ "output": "vid-ok", "repeat": true }]
+  },
+  "model": [{ "match": "Write a one-line", "output": { "prompt": "a lighthouse at dawn, soft light" } }]
+}

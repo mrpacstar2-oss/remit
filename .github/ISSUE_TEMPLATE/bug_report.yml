@@ -1,0 +1,38 @@
+name: Bug report
+description: Something crashes, or the checker/runtime gives a wrong answer
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Expected vs actual. Paste the full output.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: host.rmti, policy.toml, the .rmt program and the exact command.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Remit version, Python version, OS
+      placeholder: "0.1.0, 3.12, Windows 11"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Crash or traceback
+        - Checker rejects something valid
+        - Runtime or broker behaviour
+        - MCP server
+        - Docs
+    validations:
+      required: true

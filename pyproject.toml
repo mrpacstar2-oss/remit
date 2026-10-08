@@ -1,19 +1,48 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "remit"
+name = "remit-lang"
 version = "0.1.0"
-description = "Remit: a small checked plan language for model-written programs"
+description = "A statically checked language for AI-agent workflows: know the capabilities, worst-case spend and data flows before the program runs."
+readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "mrpacstar2-oss" }]
+keywords = [
+  "ai-agents", "agents", "llm", "mcp", "model-context-protocol", "static-analysis",
+  "guardrails", "budget", "spend-limits", "prompt-injection", "taint-tracking",
+  "human-in-the-loop", "workflow", "dsl",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Security",
+  "Topic :: Software Development :: Compilers",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/mrpacstar2-oss/remit"
+Documentation = "https://github.com/mrpacstar2-oss/remit/tree/main/docs"
+Source = "https://github.com/mrpacstar2-oss/remit"
+Issues = "https://github.com/mrpacstar2-oss/remit/issues"
 
 [project.scripts]
 remit = "remit.cli:main"
 
 [project.optional-dependencies]
+dev = ["pytest", "pydantic"]
 mcp = ["mcp>=2.0", "uvicorn>=0.30", "starlette>=0.37"]
 
 [tool.setuptools.packages.find]

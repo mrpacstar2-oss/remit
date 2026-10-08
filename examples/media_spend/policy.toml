@@ -1,0 +1,17 @@
+# Deployment policy: the hard wall. The program cannot widen it.
+[budget]
+max_usd = 2.00
+
+[grant."gen.image"]
+max_calls = 1
+arg_one_of = { size = [512, 1024] }
+
+[grant."review.check"]
+max_calls = 1
+
+[grant."gen.video"]
+max_calls = 3
+arg_one_of = { style = ["calm", "storm", "dusk"] }
+
+[grant.llm]
+max_calls = 2
