@@ -214,7 +214,7 @@ class Usage:
 
 def load_keys(path: str) -> dict:
     """keys.json: {"keys": [{"id": "acme", "sha256": "<hex of the key>", "monthly_limit": 10000}]}"""
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         d = json.load(f)
     return {k["sha256"]: k for k in d["keys"]}
 

@@ -117,12 +117,12 @@ class ApprovalStore(Approver):
         self.path = path
         self.data = {"approved": {}, "consumed": {}, "pending": {}}
         if os.path.exists(path):
-            with open(path) as f:
+            with open(path, encoding="utf-8") as f:
                 self.data.update(json.load(f))
 
     def save(self):
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
-        with open(self.path, "w") as f:
+        with open(self.path, "w", encoding="utf-8") as f:
             json.dump(self.data, f, indent=2, sort_keys=True)
 
     def decide(self, request):
@@ -172,17 +172,17 @@ class Trace:
         self.events: list[dict] = []
         if path:
             os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-            open(path, "w").close()
+            open(path, "w", encoding="utf-8").close()
 
     def emit(self, ev: dict):
         self.events.append(ev)
         if self.path:
-            with open(self.path, "a") as f:
+            with open(self.path, "a", encoding="utf-8") as f:
                 f.write(canonical(ev) + "\n")
 
     @staticmethod
     def load(path: str) -> list[dict]:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return [json.loads(l) for l in f if l.strip()]
 
 

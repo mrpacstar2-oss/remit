@@ -72,13 +72,13 @@ class Ledger:
     def append(self, record: dict, key: str) -> dict:
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
         if os.path.exists(self.path):
-            with open(self.path) as f:
+            with open(self.path, encoding="utf-8") as f:
                 for line in f:
                     r = json.loads(line)
                     if r.get("idempotency_key") == key:
                         return {**r, "deduplicated": True}
         r = {**record, "idempotency_key": key}
-        with open(self.path, "a") as f:
+        with open(self.path, "a", encoding="utf-8") as f:
             f.write(json.dumps(r, sort_keys=True) + "\n")
         return r
 

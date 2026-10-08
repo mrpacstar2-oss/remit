@@ -47,23 +47,31 @@ def find_host(prog_path: str, explicit: Optional[str] = None) -> str:
         d = parent
 
 
+def _rel(path: str) -> str:
+    """Path relative to the cwd; the absolute path when that is impossible (e.g. another Windows drive)."""
+    try:
+        return os.path.relpath(path)
+    except ValueError:
+        return os.path.abspath(path)
+
+
 def load(path: str, host_path: Optional[str] = None) -> Loaded:
     host_path = find_host(path, host_path)
-    with open(host_path) as f:
+    with open(host_path, encoding="utf-8") as f:
         hsrc = f.read()
-    host = parse_host(hsrc, os.path.relpath(host_path))
+    host = parse_host(hsrc, _rel(host_path))
     if path.endswith(".json"):
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             ir = json.load(f)
         prog = from_json(ir["program"])
         src = ""
     else:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             src = f.read()
-        prog = parse_program(src, os.path.relpath(path))
+        prog = parse_program(src, _rel(path))
     checked = check(prog, host)
     return Loaded(path, src, prog, host, host_path, checked,
-                  {os.path.relpath(path): src, os.path.relpath(host_path): hsrc})
+                  {_rel(path): src, _rel(host_path): hsrc})
 
 
 def policy_diagnostics(checked: CheckResult, policy: Policy) -> list[Diagnostic]:

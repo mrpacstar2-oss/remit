@@ -57,7 +57,7 @@ def validate(src: str, path: str, host, policy: Policy | None):
 
 def ask(request: str, path: str, host, host_src: str, policy: Policy | None, spec: str, model: str,
         max_repairs: int = 2) -> dict:
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         original = f.read()
     prompt = (f"Language reference:\n<spec>\n{spec}\n</spec>\n\nHost interface (read-only):\n<host>\n{host_src}\n"
               f"</host>\n\nCurrent program ({os.path.basename(path)}):\n<program>\n{original}\n</program>\n\n"

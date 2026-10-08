@@ -35,7 +35,7 @@ def _load_or_exit(path, host=None) -> Loaded:
     except RemitError as e:
         srcs = {}
         try:
-            srcs[e.diag.span.file] = open(e.diag.span.file).read()
+            srcs[e.diag.span.file] = open(e.diag.span.file, encoding="utf-8").read()
         except Exception:
             pass
         print(e.diag.render(srcs), file=sys.stderr)
@@ -44,6 +44,9 @@ def _load_or_exit(path, host=None) -> Loaded:
 
 def _policy(loaded: Loaded, path, allow_all) -> Policy | None:
     if path:
+        if not os.path.isfile(path):
+            print(f"error: policy file not found: {path}", file=sys.stderr)
+            sys.exit(2)
         return Policy.load(path)
     cand = os.path.join(loaded.dir, "policy.toml")
     if os.path.exists(cand):
@@ -74,11 +77,18 @@ def cmd_check(a):
         L = _load_or_exit(path, a.host)
         diags = list(L.checked.diagnostics)
         pol = _policy(L, a.policy, False)
+        if pol is None:
+            msg = f"no policy.toml found for {path}: only the program's own budget was checked"
+            if a.require_policy:
+                print(f"error: {msg}; pass --policy FILE", file=sys.stderr)
+                rc = 1
+            else:
+                print(f"warning: {msg} (use --policy FILE, or --require-policy to fail)", file=sys.stderr)
         if pol is not None and L.checked.ok:
             diags += policy_diagnostics(L.checked, pol)
         errors = [d for d in diags if d.severity == "error"]
         if a.json:
-            out.append({"file": path, "ok": not errors, "diagnostics": [d.to_json() for d in diags],
+            out.append({"file": path, "ok": not errors and not (a.require_policy and pol is None), "diagnostics": [d.to_json() for d in diags],
                         "manifest": L.checked.manifest if not errors else None,
                         "policy": pol.source if pol else None})
         else:
@@ -108,9 +118,9 @@ def cmd_build(a):
           "node_types": {str(k): str(v) for k, v in L.checked.node_types.items()}}
     ir_path = os.path.join(a.out, f"{name}.ir.json")
     man_path = os.path.join(a.out, f"{name}.manifest.json")
-    with open(ir_path, "w") as f:
+    with open(ir_path, "w", encoding="utf-8") as f:
         json.dump(ir, f, indent=1)
-    with open(man_path, "w") as f:
+    with open(man_path, "w", encoding="utf-8") as f:
         json.dump({**L.checked.manifest, "program_hash": h}, f, indent=2)
     print(f"wrote {ir_path}\nwrote {man_path}\nprogram hash {h}")
     return 0
@@ -119,7 +129,7 @@ def cmd_build(a):
 def _inputs(a) -> dict:
     inputs = {}
     if a.inputs:
-        with open(a.inputs) as f:
+        with open(a.inputs, encoding="utf-8") as f:
             inputs.update(json.load(f))
     for kv in a.input or []:
         k, _, v = kv.partition("=")
@@ -137,7 +147,7 @@ def _adapters(L, a, specs):
     if not os.path.exists(fx):
         print(f"error: no fixtures at {fx}; pass --fixtures or --live", file=sys.stderr)
         sys.exit(2)
-    with open(fx) as f:
+    with open(fx, encoding="utf-8") as f:
         return fixture_adapters(json.load(f), specs), f"fixtures:{fx}"
 
 
@@ -264,7 +274,7 @@ def cmd_approve(a):
 def cmd_fmt(a):
     rc = 0
     for path in a.files:
-        src = open(path).read()
+        src = open(path, encoding="utf-8").read()
         try:
             if path.endswith(".rmti"):
                 out = format_host(parse_host(src, path))
@@ -279,7 +289,7 @@ def cmd_fmt(a):
                 print(f"would reformat {path}")
                 rc = 1
         elif out != src:
-            with open(path, "w") as f:
+            with open(path, "w", encoding="utf-8") as f:
                 f.write(out)
             print(f"formatted {path}")
     return rc
@@ -291,7 +301,7 @@ def run_tests(L: Loaded, verbose=True) -> tuple[int, int]:
     for t in L.program.tests:
         fixtures = {}
         if t.fixtures:
-            with open(os.path.join(L.dir, t.fixtures)) as f:
+            with open(os.path.join(L.dir, t.fixtures), encoding="utf-8") as f:
                 fixtures = json.load(f)
         approver = ApproveAll() if fixtures.get("approve_all") else DenyAll()
         broker = make_broker(L, policy=Policy.allow_all(specs), adapters=fixture_adapters(fixtures, specs),
@@ -393,9 +403,9 @@ def cmd_ask(a):
         return 1
     pol = _policy(L, a.policy, False)
     spec_path = a.spec or os.path.join(os.path.dirname(__file__), "..", "..", "docs", "LANGUAGE_SPEC.md")
-    with open(spec_path) as f:
+    with open(spec_path, encoding="utf-8") as f:
         spec = f.read()
-    with open(L.host_path) as f:
+    with open(L.host_path, encoding="utf-8") as f:
         host_src = f.read()
     r = ask(a.request, a.file, L.host, host_src, pol, spec, a.model)
     print(unified(r["original"], r["proposed"], a.file) or "(no textual change)")
@@ -424,7 +434,7 @@ def cmd_ask(a):
     if widened and not a.allow_widening:
         print("refusing to apply: the change widens authority (pass --allow-widening after review)", file=sys.stderr)
         return 4
-    with open(a.file, "w") as f:
+    with open(a.file, "w", encoding="utf-8") as f:
         f.write(r["proposed"])
     print(f"wrote {a.file}")
     return 0
@@ -432,6 +442,11 @@ def cmd_ask(a):
 
 def main(argv=None):
     import sys as _sys
+    for _stream in (_sys.stdout, _sys.stderr):
+        try:  # keep non-ASCII output (e.g. the <= sign in manifests) from crashing a cp1252 console
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     args = list(_sys.argv[1:] if argv is None else argv)
     if args[:1] == ["mcp"]:
         from .mcp_server import main as mcp_main
@@ -446,6 +461,8 @@ def main(argv=None):
     p = common(sub.add_parser("check", help="type-check, compute the manifest, compare with policy"))
     p.add_argument("files", nargs="+")
     p.add_argument("--policy")
+    p.add_argument("--require-policy", action="store_true",
+                   help="exit non-zero when no policy file applies (use this in CI)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_check)
 
