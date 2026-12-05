@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: remit-lang
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: render-hosting
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    buildCommand: python -m pip install ".[mcp]" "mcp==2.3.0" && python site/build.py
+    startCommand: python deploy/render_entry.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.10"
+      - key: PYTHONUTF8
+        value: "1"
+      - key: SITE_URL
+        value: https://remit.ascentterminal.com
+      - key: MCP_URL
+        value: https://remit.ascentterminal.com/mcp
+      - key: REMIT_WEBSITE_URL
+        value: https://remit.ascentterminal.com
+      - key: REMIT_FREE_MONTHLY
+        value: "2000"

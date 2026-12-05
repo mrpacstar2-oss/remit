@@ -223,8 +223,11 @@ def hash_key(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
-def make_http_app(keys_path: Optional[str], usage_path: Optional[str], free_monthly: int = 0):
-    from starlette.middleware.base import BaseHTTPMiddleware
+def make_http_app(
+    keys_path: Optional[str], usage_path: Optional[str], free_monthly: int = 0,
+    *, public_hosts: tuple[str, ...] = (),
+):
+    from starlette.requests import Request
     from starlette.responses import JSONResponse, PlainTextResponse
     srv = build_server()
 
@@ -235,10 +238,16 @@ def make_http_app(keys_path: Optional[str], usage_path: Optional[str], free_mont
             body = await request.json()
         except Exception:
             return JSONResponse({"ok": False, "errors": ["send JSON: {\"program\": ..., \"example\": ...}"]}, 400)
+        if not isinstance(body, dict):
+            return JSONResponse({"ok": False, "errors": ["send a JSON object"]}, 400)
         program = body.get("program", "")
         host = body.get("host")
         policy = body.get("policy")
         ex = body.get("example")
+        if ex is not None and not isinstance(ex, str):
+            return JSONResponse({"ok": False, "errors": ["example must be a string"]}, 400)
+        if policy is not None and not isinstance(policy, str):
+            return JSONResponse({"ok": False, "errors": ["policy must be a string"]}, 400)
         if ex:
             files = _examples().get(ex)
             if not files:
@@ -251,17 +260,47 @@ def make_http_app(keys_path: Optional[str], usage_path: Optional[str], free_mont
         res.pop("manifest", None) if not body.get("manifest") else None
         return JSONResponse(res)
 
-    app = srv.streamable_http_app()
+    if public_hosts:
+        # Remote transports need an explicit allowlist; the SDK otherwise trusts only localhost.
+        from mcp.server.transport_security import TransportSecuritySettings
+        transport_security = TransportSecuritySettings(
+            allowed_hosts=[host for h in public_hosts for host in (h, f"{h}:443")],
+            allowed_origins=[f"https://{h}" for h in public_hosts],
+        )
+        app = srv.streamable_http_app(
+            stateless_http=True,
+            transport_security=transport_security,
+        )
+    else:
+        app = srv.streamable_http_app()
     keys = load_keys(keys_path) if keys_path else None
     usage = Usage(usage_path) if usage_path else None
 
-    class Gate(BaseHTTPMiddleware):
-        async def dispatch(self, request, call_next):
+    class Gate:
+        """Apply metering without buffering MCP's streaming ASGI response."""
+        def __init__(self, app):
+            self.app = app
+
+        async def __call__(self, scope, receive, send):
+            if scope["type"] != "http":
+                return await self.app(scope, receive, send)
+            request = Request(scope)
             if request.url.path in ("/health", "/healthz"):
-                return PlainTextResponse("ok")
-            client_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or \
-                (request.client.host if request.client else "unknown")
-            key_id = f"anon:{client_ip}"   # anonymous use is metered per client IP
+                return await PlainTextResponse("ok")(scope, receive, send)
+            if public_hosts:
+                host = request.headers.get("host")
+                if host not in transport_security.allowed_hosts:
+                    return await PlainTextResponse("Invalid Host header", 421)(scope, receive, send)
+                origin = request.headers.get("origin")
+                if origin and origin not in transport_security.allowed_origins:
+                    return await PlainTextResponse("Invalid Origin header", 403)(scope, receive, send)
+            if public_hosts:
+                # A shared preview quota is independent of proxy headers supplied by clients.
+                key_id = "anon:render-preview"
+            else:
+                client_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (
+                    request.client.host if request.client else "unknown")
+                key_id = f"anon:{client_ip}"
             limit = free_monthly
             if keys is not None:
                 auth = request.headers.get("authorization", "")
@@ -269,15 +308,21 @@ def make_http_app(keys_path: Optional[str], usage_path: Optional[str], free_mont
                 rec = keys.get(hash_key(token)) if token else None
                 if rec is None:
                     if not free_monthly:
-                        return JSONResponse({"error": "missing or invalid API key"}, status_code=401)
+                        response = JSONResponse({"error": "missing or invalid API key"}, status_code=401)
+                        return await response(scope, receive, send)
                 else:
                     key_id, limit = rec["id"], rec.get("monthly_limit", 0)
             if usage is not None and request.method == "POST" and request.url.path in ("/mcp", "/mcp/", "/api/check"):
                 n = usage.add(key_id)
                 if limit and n > limit:
-                    return JSONResponse({"error": f"monthly limit of {limit} requests reached for {key_id}"},
-                                        status_code=429)
-            return await call_next(request)
+                    response = JSONResponse({"error": f"monthly limit of {limit} requests reached for {key_id}"},
+                                            status_code=429)
+                    return await response(scope, receive, send)
+            return await self.app(scope, receive, send)
+    if public_hosts:
+        # Apply the same input-size boundary to the browser checker and the MCP endpoint.
+        from mcp.server.transport_security import RequestBodyLimitMiddleware
+        app.add_middleware(RequestBodyLimitMiddleware, max_body_size=1024 * 1024)
     app.add_middleware(Gate)
     site_dir = os.environ.get("REMIT_SITE_DIR")
     if site_dir and os.path.isdir(site_dir):
