@@ -35,7 +35,6 @@ ok: spend.rmt (policy policy.toml)
 ```
 
 Animated version: [docs/demo/remit-demo.cast](docs/demo/remit-demo.cast) (`asciinema play docs/demo/remit-demo.cast`).
-Try it in your browser, no install: https://your-remit-host/try.html
 
 ## Install and 30-second quick start
 
