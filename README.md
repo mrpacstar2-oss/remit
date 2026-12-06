@@ -1,6 +1,8 @@
 # Remit
 
 [![CI](https://github.com/mrpacstar2-oss/remit/actions/workflows/ci.yml/badge.svg)](https://github.com/mrpacstar2-oss/remit/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/remit-lang.svg)](https://pypi.org/project/remit-lang/)
+[![Python](https://img.shields.io/pypi/pyversions/remit-lang.svg)](https://pypi.org/project/remit-lang/)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![MCP server](https://img.shields.io/badge/MCP-server-8A2BE2.svg)](#use-it-from-an-ai-client-mcp)
 
@@ -41,7 +43,7 @@ Animated version: [docs/demo/remit-demo.cast](docs/demo/remit-demo.cast) (`ascii
 ## Install and 30-second quick start
 
 ```bash
-pipx install git+https://github.com/mrpacstar2-oss/remit   # or: pip install git+https://github.com/mrpacstar2-oss/remit   (Python 3.11+, no dependencies)
+pipx install remit-lang
 git clone https://github.com/mrpacstar2-oss/remit && cd remit/examples/media_spend
 
 remit check spend.rmt              # capabilities, worst-case calls and cost, data flows; compared with policy.toml
