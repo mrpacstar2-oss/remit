@@ -36,6 +36,8 @@ ok: spend.rmt (policy policy.toml)
 
 Animated version: [docs/demo/remit-demo.cast](docs/demo/remit-demo.cast) (`asciinema play docs/demo/remit-demo.cast`).
 
+[Try Remit in the browser](https://remit.ascentterminal.com/try.html). The checker previews the workflow without executing it.
+
 ## Install and 30-second quick start
 
 ```bash
@@ -79,7 +81,7 @@ see the errors and fix them itself. Tools: `remit_guide`, `remit_check`, `remit_
 ```bash
 claude mcp add remit -- uvx --from "remit-lang[mcp]" remit mcp
 # or, hosted (no install):
-claude mcp add --transport http remit https://your-remit-host/mcp
+claude mcp add --transport http remit https://remit.ascentterminal.com/mcp
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`)
@@ -95,7 +97,7 @@ claude mcp add --transport http remit https://your-remit-host/mcp
 ```
 
 Already installed with `pipx install "remit-lang[mcp]"`? Use `"command": "remit", "args": ["mcp"]`. Hosted HTTP
-server for any client that supports it: `https://your-remit-host/mcp`.
+server for any client that supports it: `https://remit.ascentterminal.com/mcp`.
 
 ## Why not just ...?
 
